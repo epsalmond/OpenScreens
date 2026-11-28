@@ -131,7 +131,10 @@ public struct ConnectionTarget: Hashable, Sendable {
         components.scheme = "vnc"
         components.host = computer.host.contains(":") ? "[\(computer.host)]" : computer.host
         if let username = computer.username, !username.isEmpty {
-            components.user = username
+            // A literal colon in the user field introduces a password on Sequoia.
+            let allowed = CharacterSet.urlUserAllowed.subtracting(CharacterSet(charactersIn: ":"))
+            guard let encoded = username.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
+            components.percentEncodedUser = encoded
         }
         if computer.port != Computer.defaultPort {
             components.port = computer.port

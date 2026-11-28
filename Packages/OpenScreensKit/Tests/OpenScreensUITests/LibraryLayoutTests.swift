@@ -33,12 +33,21 @@ struct LibraryLayoutTests {
     /// The library in a window of the smallest size the app allows, and the
     /// split view it is made of once SwiftUI has built it.
     private func makeWindow(
-        for model: AppModel, showing section: LibraryFilter
+        for model: AppModel, showing section: LibraryFilter,
+        onNoticeFrameChange: @escaping (CGRect?) -> Void = { _ in }
     ) async throws -> (NSWindow, NSView, NSSplitView) {
         let host = NSHostingView(
             rootView: LibraryView(showing: section)
                 .environment(model)
-                .frame(minWidth: 720, minHeight: 440))
+                .frame(minWidth: 720, minHeight: 440)
+                .backgroundPreferenceValue(UpdateBannerBounds.self) { bounds in
+                    GeometryReader { geometry in
+                        let frame = bounds.map { geometry[$0] }
+                        Color.clear.onChange(of: frame, initial: true) {
+                            onNoticeFrameChange(frame)
+                        }
+                    }
+                })
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 720, height: 440),
             styleMask: [.titled, .resizable, .fullSizeContentView],
@@ -111,12 +120,11 @@ struct LibraryLayoutTests {
         model.library.add(Computer(
             name: "Studio", host: "studio.local", settings: .defaults(for: .mac)))
 
-        // Nothing in the window is shaped like the notice while there is
-        // nothing to say, so what is found below is the notice.
+        var noticeFrame: CGRect?
         do {
-            let (window, host, _) = try await makeWindow(for: model, showing: .all)
+            let (window, _, _) = try await makeWindow(for: model, showing: .all) { noticeFrame = $0 }
             defer { window.close() }
-            #expect(host.viewsShapedLikeANotice().isEmpty)
+            #expect(noticeFrame == nil)
         }
 
         // Found while a session is open, which is when the notice is all
@@ -125,14 +133,13 @@ struct LibraryLayoutTests {
         model.updates.engineMoved(
             to: .available(.init(version: "9.0.0", build: "900"), isDownloaded: false),
             userInitiated: false)
-        let (window, host, split) = try await makeWindow(for: model, showing: .all)
+        let (window, host, split) = try await makeWindow(for: model, showing: .all) { noticeFrame = $0 }
         defer { window.close() }
 
         let sidebar = try #require(split.arrangedSubviews.first)
-        let sidebarFrame = sidebar.convert(sidebar.bounds, to: nil)
-        let notice = try #require(
-            host.viewsShapedLikeANotice().first, "the notice is not in the library")
-        let frame = notice.convert(notice.bounds, to: nil)
+        let sidebarFrame = sidebar.convert(sidebar.bounds, to: host)
+        let frame = try #require(noticeFrame, "the notice is not in the library")
+        #expect(!frame.isEmpty)
         #expect(
             frame.minX >= sidebarFrame.maxX - 1,
             "the notice \(frame) lies over the sidebar \(sidebarFrame)")
@@ -147,24 +154,6 @@ private extension NSView {
             if let match = subview.firstDescendant(type) { return match }
         }
         return nil
-    }
-
-    /// The views a notice on glass is drawn in: SwiftUI gives glass a view
-    /// of its own, and the notice is a strip of it, wide and one or two
-    /// lines high. A window that is not on screen tells assistive software
-    /// nothing, so the notice cannot be found the way that software would.
-    func viewsShapedLikeANotice() -> [NSView] {
-        var found: [NSView] = []
-        func look(in view: NSView) {
-            let frame = view.convert(view.bounds, to: nil)
-            if String(describing: type(of: view)).contains("GraphicsView"),
-               (40...90).contains(frame.height), frame.width > 200 {
-                found.append(view)
-            }
-            for subview in view.subviews { look(in: subview) }
-        }
-        look(in: self)
-        return found
     }
 }
 #endif

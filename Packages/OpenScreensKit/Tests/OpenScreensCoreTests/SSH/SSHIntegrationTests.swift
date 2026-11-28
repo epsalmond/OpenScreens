@@ -7,9 +7,9 @@ import Testing
 extension SSHTests {
     /// Runs the client against a real OpenSSH server.
     ///
-    /// Every test starts its own private `sshd` (see ``PrivateSSHServer``) and
-    /// is skipped, not failed, where one cannot be started.
-    @Suite("SSH against a private sshd", .timeLimit(.minutes(2)))
+    /// Each test starts its own private `sshd` (see ``PrivateSSHServer``).
+    @Suite("SSH against a private sshd", .timeLimit(.minutes(2)),
+           .enabled("A private sshd must be able to start.") { try await PrivateSSHServer.canStart.value })
     struct SSHIntegrationTests {
 
         // MARK: Signing in
@@ -236,8 +236,10 @@ extension SSHTests {
                 }
             }
         }
+    }
 
-        // MARK: Connections that do not come about
+    @Suite("SSH connection failures", .timeLimit(.minutes(2)))
+    struct SSHConnectionFailureTests {
 
         @Test func aRefusedConnectionFailsWithoutWaitingForTheTimeout() async throws {
             let port = try PrivateSSHServer.refusingLoopbackPort()

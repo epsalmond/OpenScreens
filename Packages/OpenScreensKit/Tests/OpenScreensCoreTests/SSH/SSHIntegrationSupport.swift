@@ -37,12 +37,19 @@ struct PrivateSSHServer: Sendable {
         var description: String
     }
 
+    /// Swift Testing evaluates suite conditions for each test. Probe the
+    /// host once so a missing sshd or a sandbox that forbids listening
+    /// skips the tests that need a server.
+    static let canStart = Task {
+        do {
+            return try await run { _ in true }
+        } catch is StartFailure, is ChildProcess.SpawnFailure, is CommandLineTool.Failure {
+            return false
+        }
+    }
+
     /// Starts a server, runs `body` against it, and stops it again whether
     /// `body` returns or throws.
-    ///
-    /// When no server can be started here (no sshd, a sandbox that forbids
-    /// listening, a configuration this version rejects) the calling test is
-    /// cancelled, which reports it as skipped rather than failed.
     ///
     /// - Parameters:
     ///   - rekeyLimit: The server's `RekeyLimit`: how much data it lets
@@ -64,15 +71,10 @@ struct PrivateSSHServer: Sendable {
         _ body: (PrivateSSHServer) async throws -> Result
     ) async throws -> Result {
         let scratch = try TemporaryDirectory()
-        let server: PrivateSSHServer
-        do {
-            server = try await start(
-                rekeyLimit: rekeyLimit,
-                in: scratch, hostKeyType: hostKeyType,
-                offersSFTP: offersSFTP, allowsForwarding: allowsForwarding)
-        } catch {
-            try Test.cancel("Skipped: a private sshd could not be started here. \(error)")
-        }
+        let server = try await start(
+            rekeyLimit: rekeyLimit,
+            in: scratch, hostKeyType: hostKeyType,
+            offersSFTP: offersSFTP, allowsForwarding: allowsForwarding)
         defer { server.stop() }
         return try await body(server)
     }

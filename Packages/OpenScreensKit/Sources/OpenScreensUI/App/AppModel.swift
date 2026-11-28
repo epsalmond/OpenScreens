@@ -38,7 +38,6 @@ public final class AppModel {
     /// and screenshots do not show anyone's actual network.
     public var sampleDiscovery: SampleDiscovery?
 
-    @ObservationIgnored private var settingsTask: Task<Void, Never>?
     #if os(macOS)
     /// Finds and installs updates, and tells ``updates`` where they stand.
     @ObservationIgnored private var updater: SparkleUpdater?
@@ -157,10 +156,6 @@ public final class AppModel {
         }
     }
 
-    isolated deinit {
-        settingsTask?.cancel()
-    }
-
     // MARK: - Discovery and sync
 
     /// Starts what the app does while it is in use: looking for computers
@@ -195,36 +190,22 @@ public final class AppModel {
 
     /// Applies preference changes that switch a service on or off.
     private func followSettings() {
-        settingsTask = Task { [weak self, settings] in
-            let watched = Observations {
-                WatchedSettings(
-                    nearby: settings.showsNearbyComputers,
-                    tailscale: settings.tailscaleEnabled,
-                    tailnet: settings.tailnet,
-                    sync: settings.syncsWithICloud)
-            }
-            var isFirst = true
-            for await value in watched {
+        withObservationTracking {
+            _ = settings.showsNearbyComputers
+            _ = settings.tailscaleEnabled
+            _ = settings.tailnet
+            _ = settings.syncsWithICloud
+        } onChange: { [weak self] in
+            // Observation calls back before the setter commits. Read the
+            // latest preferences and re-arm tracking on the next actor turn.
+            Task { @MainActor [weak self] in
                 guard let self else { return }
-                // The first value is the state the model was built with.
-                if isFirst {
-                    isFirst = false
-                    continue
-                }
-                self.sync.isEnabled = value.sync
+                self.followSettings()
+                self.sync.isEnabled = self.settings.syncsWithICloud
+                // Starting Tailscale's refresh schedule also refreshes immediately.
                 self.applyDiscoverySettings()
-                if value.tailscale {
-                    await self.tailscale.refresh()
-                }
             }
         }
-    }
-
-    private struct WatchedSettings: Equatable {
-        var nearby: Bool
-        var tailscale: Bool
-        var tailnet: String
-        var sync: Bool
     }
 
     /// A model with sample data that touches neither disk nor keychain.

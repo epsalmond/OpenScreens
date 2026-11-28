@@ -33,7 +33,7 @@ struct LibrarySidebar: View {
                                 model.library.deleteGroup(group.id)
                             }
                         }
-                        .dropDestination(for: String.self) { items, _ in
+                        .dropDestination(for: String.self) { items, _ -> Bool in
                             move(items, to: group.id)
                         }
                 }
@@ -115,10 +115,15 @@ struct LibrarySidebar: View {
     }
 
     /// Handles computers dropped on a group. The payload is the computer's ID.
-    private func move(_ items: [String], to group: UUID) {
+    private func move(_ items: [String], to group: UUID) -> Bool {
+        var accepted = false
         for id in items.compactMap(UUID.init(uuidString:)) {
-            model.library.update(id) { $0.groupID = group }
+            model.library.update(id) { computer in
+                computer.groupID = group
+                accepted = true
+            }
         }
+        return accepted
     }
 }
 

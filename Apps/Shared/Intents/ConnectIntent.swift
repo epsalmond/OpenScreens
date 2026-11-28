@@ -84,6 +84,10 @@ struct ConnectToComputerIntent: AppIntent {
     static let description = IntentDescription(
         "Opens a remote session to one of your saved computers.",
         categoryName: "Connections")
+    #if os(macOS)
+    static let openAppWhenRun = true
+    #endif
+    @available(macOS 26.0, *)
     static let supportedModes: IntentModes = .foreground
 
     @Parameter(title: "Computer")
@@ -106,6 +110,10 @@ struct QuickConnectIntent: AppIntent {
     static let description = IntentDescription(
         "Connects to a host name, IP address or vnc:// link.",
         categoryName: "Connections")
+    #if os(macOS)
+    static let openAppWhenRun = true
+    #endif
+    @available(macOS 26.0, *)
     static let supportedModes: IntentModes = .foreground
 
     @Parameter(title: "Address", description: "A host name, IP address or vnc:// link.")

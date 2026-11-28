@@ -24,7 +24,8 @@ Security problems are reported privately — see [SECURITY.md](SECURITY.md).
 
 ## Building
 
-You need Xcode 27.2 or later on macOS 26 or later.
+You can build the Mac app with Xcode 26.3 on macOS Sequoia 15.7.5.
+For iPhone and iPad, use Xcode 27.2 or later on macOS 26 or later.
 
 ```sh
 cp Config/Signing.example.xcconfig Config/Signing.xcconfig   # set your team

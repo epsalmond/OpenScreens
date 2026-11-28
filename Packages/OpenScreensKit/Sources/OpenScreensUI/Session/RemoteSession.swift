@@ -138,7 +138,6 @@ public final class RemoteSession: Identifiable {
 
     @ObservationIgnored private var connectTask: Task<Void, Never>?
     @ObservationIgnored private var connectAttempt = 0
-    @ObservationIgnored private var observationTask: Task<Void, Never>?
     @ObservationIgnored private var statisticsTask: Task<Void, Never>?
     @ObservationIgnored private var pendingCredentials: (username: String?, password: String, remember: Bool)?
     /// What the user typed when asked to sign in to the SSH server.
@@ -211,7 +210,6 @@ public final class RemoteSession: Identifiable {
 
     isolated deinit {
         connectTask?.cancel()
-        observationTask?.cancel()
         statisticsTask?.cancel()
         desktopSizeCheck?.cancel()
     }
@@ -801,13 +799,14 @@ public final class RemoteSession: Identifiable {
     }
 
     private func observeEngine() {
-        observationTask = Task { [weak self] in
-            guard let engine = self?.engine else { return }
-            for await state in Observations({ engine.connectionState }) {
-                guard let self else { return }
-                self.engineStateChanged(state)
+        let state = withObservationTracking {
+            engine.connectionState
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.observeEngine()
             }
         }
+        engineStateChanged(state)
     }
 
     private func engineStateChanged(_ state: VNCConnectionState) {

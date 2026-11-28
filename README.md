@@ -10,9 +10,12 @@ Control a Mac the way Apple's own Screen Sharing does — High Performance mode,
 sound and a desktop that resizes to fit included — and Linux, Windows and
 Raspberry Pi computers through VNC.
 
+On **macOS Sequoia**, [build the Mac app from this branch](#building-from-source).
+The upstream 1.3.0 download requires macOS 26 or later.
+
 [![CI](https://github.com/burakgon/OpenScreens/actions/workflows/ci.yml/badge.svg)](https://github.com/burakgon/OpenScreens/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/burakgon/OpenScreens?label=download)](https://github.com/burakgon/OpenScreens/releases/latest)
-![Runs on](https://img.shields.io/badge/runs%20on-macOS%2026%20%C2%B7%20iOS%2026%20%C2%B7%20iPadOS%2026-black)
+![Runs on](https://img.shields.io/badge/runs%20on-macOS%2015%2B%20%C2%B7%20iOS%2026%20%C2%B7%20iPadOS%2026-black)
 ![Controls](https://img.shields.io/badge/controls-Mac%20%C2%B7%20Linux%20%C2%B7%20Windows%20%C2%B7%20Raspberry%20Pi-2ea043)
 ![Swift](https://img.shields.io/badge/Swift-6-orange)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -172,12 +175,13 @@ Mac or iPhone is set.</sub>
 
 ## Install
 
-**Mac** — download the disk image from the latest
+**Mac** — download the disk image from the latest upstream
 [release](https://github.com/burakgon/OpenScreens/releases/latest), open it
 and drag OpenScreens to Applications. The app is signed with a Developer ID
-and notarised by Apple. Requires macOS 26 or later.
+and notarised by Apple. The 1.3.0 release requires macOS 26 or later.
+On macOS 15 Sequoia, [build the Mac app from source](#building-from-source).
 
-From then on it keeps itself up to date. A new version is announced at the
+Release builds keep themselves up to date. A new version is announced at the
 top of the library with what is in it, and one click downloads it, checks
 it against the project's signing key, installs it and opens the app again.
 The app looks for one once a day, at this project's releases on GitHub and
@@ -268,17 +272,30 @@ these a session is.
 
 ## Building from source
 
-You need Xcode 27.2 or later on macOS 26 or later.
+The Mac app was built and run on macOS Sequoia 15.7.5 with Xcode 26.3.
+You can build and run it locally with an ad-hoc signature.
 
 ```sh
-git clone https://github.com/burakgon/OpenScreens.git
+git clone --branch sequoia https://github.com/epsalmond/OpenScreens.git
 cd OpenScreens
-cp Config/Signing.example.xcconfig Config/Signing.xcconfig   # then set your team
-open OpenScreens.xcodeproj
+pins=OpenScreens.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
+mkdir -p "$pins"
+cp Packages/OpenScreensKit/Package.resolved "$pins/"
+xcodebuild build -project OpenScreens.xcodeproj -scheme OpenScreens \
+  -configuration Debug -destination 'platform=macOS' -derivedDataPath build \
+  -onlyUsePackageVersionsFromResolvedFile \
+  CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- CODE_SIGN_ENTITLEMENTS= DEVELOPMENT_TEAM=
+open build/Build/Products/Debug/OpenScreens.app
 ```
 
-Choose the **OpenScreens** scheme for the Mac or **OpenScreens iOS** for
-iPhone and iPad, and run. Building for a simulator needs no team at all.
+This Debug build keeps its library on the Mac and disables automatic updates.
+To update it, pull the latest changes and repeat the build and launch commands.
+
+For a team-signed build with iCloud sync, copy `Config/Signing.example.xcconfig`
+to `Config/Signing.xcconfig` and set your team and bundle identifier. Open
+`OpenScreens.xcodeproj`, choose the **OpenScreens** scheme for Mac or
+**OpenScreens iOS** for iPhone and iPad, and run. For iPhone and iPad, use
+Xcode 27.2 or later on macOS 26 or later. Simulator builds need no team.
 
 The Xcode project is generated from [`project.yml`](project.yml) with
 [XcodeGen](https://github.com/yonaskolb/XcodeGen) and checked in, so you only

@@ -325,9 +325,10 @@ final class AppleMediaRTPIngressTests: XCTestCase {
         marker: Bool,
         payload: UInt8
     ) -> Data {
-        Data([
+        let markedPayloadType: UInt8 = (marker ? 0x80 : 0x00) | 100
+        return Data([
             0x80,
-            (marker ? 0x80 : 0x00) | 100,
+            markedPayloadType,
             UInt8(sequence >> 8), UInt8(sequence & 0xff),
             UInt8((timestamp >> 24) & 0xff),
             UInt8((timestamp >> 16) & 0xff),
@@ -346,9 +347,10 @@ final class AppleMediaRTPIngressTests: XCTestCase {
         frameSequenceNumber: UInt16,
         payload: UInt8
     ) -> Data {
-        Data([
+        let markedPayloadType: UInt8 = (marker ? 0x80 : 0x00) | 100
+        return Data([
             0x90,
-            (marker ? 0x80 : 0x00) | 100,
+            markedPayloadType,
             UInt8(sequence >> 8), UInt8(sequence & 0xff),
             UInt8((timestamp >> 24) & 0xff),
             UInt8((timestamp >> 16) & 0xff),

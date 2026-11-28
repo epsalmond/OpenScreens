@@ -289,7 +289,8 @@ open build/Build/Products/Debug/OpenScreens.app
 ```
 
 This Debug build keeps its library on the Mac and disables automatic updates.
-To update it, pull the latest changes and repeat the build and launch commands.
+To update it, quit OpenScreens (Command-Q), then pull the latest changes and
+repeat the build and launch commands.
 
 For a team-signed build with iCloud sync, copy `Config/Signing.example.xcconfig`
 to `Config/Signing.xcconfig` and set your team and bundle identifier. Open
